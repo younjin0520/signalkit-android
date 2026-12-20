@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -30,10 +32,12 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
 import com.younjin0520.sdk.AndroidGnssStatusCollector
+import com.younjin0520.sdk.AndroidWifiCollector
 import com.younjin0520.sdk.FusedPositioningClient
 import com.younjin0520.sdk.GpsPositioningClient
 import com.younjin0520.sdk.PositioningClient
 import com.younjin0520.sdk.PositioningResult
+import com.younjin0520.sdk.WifiScanStatus
 import com.younjin0520.signalkit.ui.theme.SignalKitTheme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.catch
@@ -104,6 +108,13 @@ fun SignalKitScreen(
         )
     }
 
+    val wifiCollector = remember(context) {
+        AndroidWifiCollector(
+            context = context,
+            hasFineLocationPermission = permissionChecker
+        )
+    }
+
     var resultText by remember {
         mutableStateOf("위치 요청 대기 중")
     }
@@ -130,6 +141,14 @@ fun SignalKitScreen(
     }
 
     var isGnssCollecting by remember {
+        mutableStateOf(false)
+    }
+
+    var wifiText by remember {
+        mutableStateOf("Wi-Fi 정보 대기 중")
+    }
+
+    var isWifiCollecting by remember {
         mutableStateOf(false)
     }
 
@@ -194,9 +213,54 @@ fun SignalKitScreen(
         }
     }
 
+    LaunchedEffect(isWifiCollecting, hasPermission) {
+        if (isWifiCollecting && hasPermission) {
+
+            wifiText = "Wi-Fi 정보 수신 대기 중..."
+
+            wifiCollector.observe()
+                .catch { error ->
+                    wifiText = "Wi-Fi 오류: ${error.message}"
+                    isWifiCollecting = false
+                }
+                .collect { snapshot ->
+
+                    val statusText = when (snapshot.scanStatus) {
+                        WifiScanStatus.INITIAL -> "최초 조회"
+                        WifiScanStatus.UPDATED -> "갱신 성공"
+                        WifiScanStatus.UPDATE_FAILED -> "갱신 실패"
+                        WifiScanStatus.UNKNOWN -> "알 수 없음"
+                    }
+
+                    val topAccessPoints = snapshot.accessPoints
+                        .sortedByDescending { it.rssiDbm }
+                        .take(5)
+
+                    wifiText = buildString {
+                        appendLine("스캔 상태 : $statusText")
+                        appendLine("관측 AP 수 : ${snapshot.accessPoints.size}개")
+                        appendLine()
+
+                        if (topAccessPoints.isEmpty()) {
+                            appendLine("관측된 AP가 없습니다.")
+                        }
+
+                        topAccessPoints.forEachIndexed { index, ap ->
+                            appendLine(
+                                "${index + 1}. ${ap.rssiDbm} dBm / " +
+                                        "${ap.frequencyMhz} MHz / " +
+                                        "${ap.ageMillis} ms"
+                            )
+                        }
+                    }
+                }
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -275,5 +339,28 @@ fun SignalKitScreen(
         }
 
         Text(text = gnssText)
+
+        Text("Wi-Fi 정보")
+
+        Button(
+            enabled = hasPermission,
+            onClick = {
+                isWifiCollecting = !isWifiCollecting
+
+                if (!isWifiCollecting) {
+                    wifiText = "Wi-Fi 수집 중지"
+                }
+            }
+        ) {
+            Text(
+                if (isWifiCollecting) {
+                    "Wi-Fi 수집 중지"
+                } else {
+                    "Wi-Fi 수집 시작"
+                }
+            )
+        }
+
+        Text(text = wifiText)
     }
 }
