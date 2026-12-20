@@ -30,9 +30,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import androidx.core.content.getSystemService
+import com.younjin0520.sdk.AndroidCellCollector
 import com.younjin0520.sdk.AndroidGnssStatusCollector
 import com.younjin0520.sdk.AndroidWifiCollector
+import com.younjin0520.sdk.CellNetworkType
+import com.younjin0520.sdk.CellQueryStatus
+import com.younjin0520.sdk.CellSnapshot
 import com.younjin0520.sdk.FusedPositioningClient
 import com.younjin0520.sdk.GpsPositioningClient
 import com.younjin0520.sdk.PositioningClient
@@ -115,6 +118,13 @@ fun SignalKitScreen(
         )
     }
 
+    val cellCollector = remember(context) {
+        AndroidCellCollector(
+            context = context,
+            hasFineLocationPermission = permissionChecker
+        )
+    }
+
     var resultText by remember {
         mutableStateOf("위치 요청 대기 중")
     }
@@ -149,6 +159,14 @@ fun SignalKitScreen(
     }
 
     var isWifiCollecting by remember {
+        mutableStateOf(false)
+    }
+
+    var cellText by remember {
+        mutableStateOf("Cell 정보 조회 대기 중")
+    }
+
+    var isCellLoading by remember {
         mutableStateOf(false)
     }
 
@@ -362,5 +380,87 @@ fun SignalKitScreen(
         }
 
         Text(text = wifiText)
+
+        Text("이동통신 셀 정보")
+        Button(
+            enabled = hasPermission && !isCellLoading,
+            onClick = {
+                isCellLoading = true
+                scope.launch {
+                    try {
+                        cellText = cellCollector.getSnapshot().toDisplayText()
+                    } catch (e: SecurityException) {
+                        cellText = "정확한 위치 권한이 필요합니다."
+                    } catch (e: UnsupportedOperationException) {
+                        cellText = "이동통신 기능을 지원하지 않습니다."
+                    } finally {
+                        isCellLoading = false
+                    }
+                }
+            }
+        ) {
+            Text(if (isCellLoading) "조회 중…" else "Cell 정보 조회")
+        }
+        Text(
+            when {
+                !hasPermission -> "정확한 위치 권한이 필요합니다."
+                isCellLoading -> "셀 정보 조회 중…"
+                else -> cellText
+            }
+        )
     }
+}
+
+internal fun CellSnapshot.toDisplayText(): String {
+    return when (status) {
+        CellQueryStatus.UNAVAILABLE ->
+            "셀 정보를 조회할 수 없습니다."
+
+        CellQueryStatus.EMPTY ->
+            "관측된 셀이 없습니다."
+
+        CellQueryStatus.NO_LTE_OR_NR ->
+            "LTE 또는 NR 셀이 없습니다."
+
+        CellQueryStatus.AVAILABLE -> buildString {
+            appendLine("조회 상태 : 정상")
+            appendLine("LTE·NR 셀 수 : ${cells.size}개")
+
+            cells.sortedByDescending { it.isRegistered }
+                .forEachIndexed { index, cell ->
+
+                    val registration = if (cell.isRegistered) {
+                        "등록 셀"
+                    } else {
+                        "미등록 셀"
+                    }
+
+                    appendLine()
+                    appendLine(
+                        "[${index + 1}] ${cell.networkType} ($registration)"
+                    )
+
+                    appendLine("RSRP : ${cell.rsrpDbm.formatSignal("dBm")}")
+                    appendLine("RSRQ : ${cell.rsrqDb.formatSignal("dB")}")
+
+                    when (cell.networkType) {
+                        CellNetworkType.LTE -> {
+                            appendLine(
+                                "RSSNR : ${cell.rssnrDb.formatSignal("dB")}"
+                            )
+                        }
+
+                        CellNetworkType.NR -> {
+                            appendLine(
+                                "SINR : ${cell.sinrDb.formatSignal("dB")}"
+                            )
+                        }
+                    }
+                }
+        }
+    }
+}
+
+private fun Int?.formatSignal(unit: String): String {
+    return this?.let { "$it $unit" } ?: "측정 불가"
 }
