@@ -1,9 +1,11 @@
 package com.younjin0520.signalkit
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -30,6 +32,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.location.LocationManagerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.younjin0520.sdk.AndroidCellCollector
 import com.younjin0520.sdk.AndroidGnssStatusCollector
 import com.younjin0520.sdk.AndroidSensorCollector
@@ -47,6 +52,12 @@ import com.younjin0520.signalkit.ui.theme.SignalKitTheme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
+
+private enum class LocationAccess {
+    PRECISE,
+    APPROXIMATE,
+    NONE
+}
 
 class MainActivity : ComponentActivity() {
 
@@ -87,6 +98,21 @@ fun SignalKitScreen(
                 context,
                 Manifest.permission.ACCESS_FINE_LOCATION
             ) == PackageManager.PERMISSION_GRANTED
+        }
+    }
+
+    fun readLocationAccess(): LocationAccess {
+        return when {
+            permissionChecker() -> LocationAccess.PRECISE
+
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED -> {
+                LocationAccess.APPROXIMATE
+            }
+
+            else -> LocationAccess.NONE
         }
     }
 
@@ -141,14 +167,20 @@ fun SignalKitScreen(
         mutableStateOf(false)
     }
 
-    var hasPermission by remember {
+    var locationAccess by remember {
+        mutableStateOf(readLocationAccess())
+    }
+
+    val hasPermission =
+        locationAccess == LocationAccess.PRECISE
+
+    var isLocationEnabled by remember {
         mutableStateOf(
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.ACCESS_FINE_LOCATION
-            ) == PackageManager.PERMISSION_GRANTED
+            LocationManagerCompat.isLocationEnabled(locationManager)
         )
     }
+
+    val canLocate = hasPermission && isLocationEnabled
 
     var gnssText by remember {
         mutableStateOf("위성 정보 대기 중")
@@ -176,9 +208,15 @@ fun SignalKitScreen(
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { permissions ->
-        hasPermission =
-            permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true
+    ) {
+        locationAccess = readLocationAccess()
+    }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        locationAccess = readLocationAccess()
+
+        isLocationEnabled =
+            LocationManagerCompat.isLocationEnabled(locationManager)
     }
 
     fun requestLocation(
@@ -290,12 +328,31 @@ fun SignalKitScreen(
         Text("SignalKit")
 
         Text(
-            if (hasPermission) {
-                "정확한 위치 권한 허용됨"
-            } else {
-                "정확한 위치 권한 없음"
+            when (locationAccess) {
+                LocationAccess.PRECISE ->
+                    "정확한 위치 권한 허용됨"
+
+                LocationAccess.APPROXIMATE ->
+                    "대략적 위치만 허용됨. 정확한 위치 권한이 필요합니다."
+
+                LocationAccess.NONE ->
+                    "위치 권한 없음"
             }
         )
+
+        if (!isLocationEnabled) {
+            Text("기기의 위치 기능이 꺼져 있습니다.")
+
+            Button(
+                onClick = {
+                    context.startActivity(
+                        Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+                    )
+                }
+            ) {
+                Text("위치 설정으로 이동")
+            }
+        }
 
         if (!hasPermission) {
             Button(
@@ -312,7 +369,7 @@ fun SignalKitScreen(
             }
         } else {
             Button(
-                enabled = !isLoading,
+                enabled = canLocate && !isLoading,
                 onClick = {
                     requestLocation(gpsClient, "GPS")
                 }
@@ -321,7 +378,7 @@ fun SignalKitScreen(
             }
 
             Button(
-                enabled = !isLoading,
+                enabled = canLocate && !isLoading,
                 onClick = {
                     requestLocation(fusedClient, "Fused")
                 }
