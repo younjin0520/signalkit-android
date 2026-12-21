@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.younjin0520.sdk.AndroidCellCollector
 import com.younjin0520.sdk.AndroidGnssStatusCollector
+import com.younjin0520.sdk.AndroidSensorCollector
 import com.younjin0520.sdk.AndroidWifiCollector
 import com.younjin0520.sdk.CellNetworkType
 import com.younjin0520.sdk.CellQueryStatus
@@ -40,6 +41,7 @@ import com.younjin0520.sdk.FusedPositioningClient
 import com.younjin0520.sdk.GpsPositioningClient
 import com.younjin0520.sdk.PositioningClient
 import com.younjin0520.sdk.PositioningResult
+import com.younjin0520.sdk.SensorType
 import com.younjin0520.sdk.WifiScanStatus
 import com.younjin0520.signalkit.ui.theme.SignalKitTheme
 import kotlinx.coroutines.Job
@@ -124,6 +126,8 @@ fun SignalKitScreen(
             hasFineLocationPermission = permissionChecker
         )
     }
+
+    val sensorCollector = remember(context) { AndroidSensorCollector(context) }
 
     var resultText by remember {
         mutableStateOf("위치 요청 대기 중")
@@ -408,6 +412,9 @@ fun SignalKitScreen(
                 else -> cellText
             }
         )
+
+        SensorSection(SensorType.ACCELEROMETER, sensorCollector)
+        SensorSection(SensorType.GYROSCOPE, sensorCollector)
     }
 }
 
