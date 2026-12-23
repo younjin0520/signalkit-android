@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.LocationManager
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -206,6 +207,36 @@ fun SignalKitScreen(
         mutableStateOf(false)
     }
 
+    fun hasNotificationPermission(): Boolean {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    var notificationGranted by remember {
+        mutableStateOf(hasNotificationPermission())
+    }
+
+    /**
+     * rememberLauncherForActivityResult
+     * Compose에서 Android의 Activity Result API를 사용할 수 있도록 제공하는 함수
+     *
+     * 다음과 같은 기능을 구현할 때 사용
+     * - 런타임 권한 요청
+     * - 갤러리에서 이미지 선택
+     * - 카메라 촬영
+     * - 파일 선택
+     * - 다른 Activity를 실행하고 결과 받기
+     */
+    val notificationPermissionLauncher =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.RequestPermission()
+        ) { granted ->
+            notificationGranted = granted
+        }
+
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) {
@@ -217,6 +248,29 @@ fun SignalKitScreen(
 
         isLocationEnabled =
             LocationManagerCompat.isLocationEnabled(locationManager)
+
+        notificationGranted = hasNotificationPermission()
+    }
+
+    fun startLocationService() {
+        val intent = Intent(
+            context,
+            LocationForegroundService::class.java
+        )
+
+        ContextCompat.startForegroundService(
+            context,
+            intent
+        )
+    }
+
+    fun stopLocationService() {
+        val intent = Intent(
+            context,
+            LocationForegroundService::class.java
+        )
+
+        context.stopService(intent)
     }
 
     fun requestLocation(
@@ -397,6 +451,39 @@ fun SignalKitScreen(
             }
 
             Text(text = resultText)
+        }
+
+        Text("Foreground Service")
+
+        if (!notificationGranted &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        ) {
+            Button(
+                onClick = {
+                    notificationPermissionLauncher.launch(
+                        Manifest.permission.POST_NOTIFICATIONS
+                    )
+                }
+            ) {
+                Text("알림 권한 요청")
+            }
+        }
+
+        Button(
+            enabled = canLocate,
+            onClick = {
+                startLocationService()
+            }
+        ) {
+            Text("위치 서비스 시작")
+        }
+
+        Button(
+            onClick = {
+                stopLocationService()
+            }
+        ) {
+            Text("위치 서비스 중지")
         }
 
         Button(
