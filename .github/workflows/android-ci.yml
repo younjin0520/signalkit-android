@@ -27,11 +27,13 @@ jobs:
           java-version: '17'
           cache: gradle
 
-      - name: Set up Android command-line tools
-        uses: android-actions/setup-android@v3
-
       - name: Install Android SDK packages
-        run: sdkmanager "platforms;android-37.1" "build-tools;36.0.0"
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$sdkmanager" ]]; then
+            sdkmanager=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -1)
+          fi
+          "$sdkmanager" "platforms;android-37.1" "build-tools;36.0.0"
 
       - name: Build debug app and SDK
         run: ./gradlew assembleDebug
