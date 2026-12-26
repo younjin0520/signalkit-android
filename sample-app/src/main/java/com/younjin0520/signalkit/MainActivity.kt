@@ -175,6 +175,7 @@ fun SignalKitScreen(
     val hasPermission =
         locationAccess == LocationAccess.PRECISE
 
+    // 스마트폰 위치 기능 켜져있는지 확인
     var isLocationEnabled by remember {
         mutableStateOf(
             LocationManagerCompat.isLocationEnabled(locationManager)
@@ -184,7 +185,7 @@ fun SignalKitScreen(
     val canLocate = hasPermission && isLocationEnabled
 
     var gnssText by remember {
-        mutableStateOf("위성 정보 대기 중")
+        mutableStateOf<String?>(null)
     }
 
     var isGnssCollecting by remember {
@@ -192,7 +193,7 @@ fun SignalKitScreen(
     }
 
     var wifiText by remember {
-        mutableStateOf("Wi-Fi 정보 대기 중")
+        mutableStateOf<String?>(null)
     }
 
     var isWifiCollecting by remember {
@@ -315,9 +316,14 @@ fun SignalKitScreen(
         }
     }
 
-    LaunchedEffect(isGnssCollecting, hasPermission) {
-        if (isGnssCollecting && hasPermission) {
+    LaunchedEffect(isGnssCollecting, canLocate) {
+        if (isGnssCollecting && !canLocate) {
+            isGnssCollecting = false
+            gnssText = null
+            return@LaunchedEffect
+        }
 
+        if (isGnssCollecting) {
             gnssText = "위성 정보 수신 대기 중..."
 
             gnssCollector.observe()
@@ -334,9 +340,14 @@ fun SignalKitScreen(
         }
     }
 
-    LaunchedEffect(isWifiCollecting, hasPermission) {
-        if (isWifiCollecting && hasPermission) {
+    LaunchedEffect(isWifiCollecting, canLocate) {
+        if (isWifiCollecting && !canLocate) {
+            isWifiCollecting = false
+            wifiText = null
+            return@LaunchedEffect
+        }
 
+        if (isWifiCollecting) {
             wifiText = "Wi-Fi 정보 수신 대기 중..."
 
             wifiCollector.observe()
@@ -494,6 +505,7 @@ fun SignalKitScreen(
         }
 
         Button(
+            enabled = canLocate || isGnssCollecting,
             onClick = {
                 isGnssCollecting = !isGnssCollecting
 
@@ -511,12 +523,13 @@ fun SignalKitScreen(
             )
         }
 
-        Text(text = gnssText)
+        val locationWarning = "위치 권한 및 위치 설정을 확인하세요."
+        Text(text = if (canLocate) gnssText ?: "위성 정보 대기 중" else locationWarning)
 
         Text("Wi-Fi 정보")
 
         Button(
-            enabled = hasPermission,
+            enabled = canLocate || isWifiCollecting,
             onClick = {
                 isWifiCollecting = !isWifiCollecting
 
@@ -534,7 +547,7 @@ fun SignalKitScreen(
             )
         }
 
-        Text(text = wifiText)
+        Text(text = if (canLocate) wifiText ?: "Wi-Fi 정보 대기 중" else locationWarning)
 
         Text("이동통신 셀 정보")
         Button(
