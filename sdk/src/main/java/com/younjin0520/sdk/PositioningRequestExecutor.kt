@@ -6,7 +6,10 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 internal class PositioningRequestExecutor(
-    private val timeoutMillis: Long = 10_000L   // timeout 10초
+    private val timeoutMillis: Long = 10_000L,   // timeout 10초
+    private val nowNanos: () -> Long = {
+        SystemClock.elapsedRealtimeNanos()
+    }
 ) {
     private val isRequesting = AtomicBoolean(false)
 
@@ -20,7 +23,7 @@ internal class PositioningRequestExecutor(
         block: suspend () -> PositioningResult
     ) : PositioningResult {
 
-        val startNanos = SystemClock.elapsedRealtimeNanos()
+        val startNanos = nowNanos()
 
         // 이미 요청이 진행중이라면 새로운 요청 거부
         if (!isRequesting.compareAndSet(false, true)) {
@@ -54,7 +57,7 @@ internal class PositioningRequestExecutor(
 
     private fun elapsedMillis(startNanos: Long): Long {
         return TimeUnit.NANOSECONDS.toMillis(
-            SystemClock.elapsedRealtimeNanos() - startNanos
+            nowNanos() - startNanos
         )
     }
 }
