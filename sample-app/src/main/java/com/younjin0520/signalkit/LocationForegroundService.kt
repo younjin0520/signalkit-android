@@ -37,7 +37,7 @@ class LocationForegroundService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        Log.d(TAG, "서비스 생성")
+        if (BuildConfig.DEBUG) Log.d(TAG, "서비스 생성")
         createNotificationChannel()
 
         locationTracker = FusedLocationTracker(
@@ -59,7 +59,7 @@ class LocationForegroundService : Service() {
      * START_REDELIVER_INTENT	서비스를 재시작하고 마지막 Intent를 다시 전달
      */
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        Log.d(TAG, "서비스 시작 요청: $startId")
+        if (BuildConfig.DEBUG) Log.d(TAG, "서비스 시작 요청: $startId")
 
         // 	알림을 등록하며 FGS로 전환
         ServiceCompat.startForeground(
@@ -79,7 +79,7 @@ class LocationForegroundService : Service() {
     }
 
     override fun onDestroy() {
-        Log.d(TAG, "서비스 종료")
+        if (BuildConfig.DEBUG) Log.d(TAG, "서비스 종료")
         serviceScope.cancel()
         super.onDestroy()
     }
@@ -124,13 +124,13 @@ class LocationForegroundService : Service() {
         trackingJob = serviceScope.launch {
             locationTracker.observeLocations()
                 .catch { error ->
-                    Log.e(TAG, "위치 수집 오류", error)
+                    if (BuildConfig.DEBUG) Log.e(TAG, "위치 수집 오류", error)
                     stopSelf()
                 }
                 .collect { result ->
                     when (result) {
                         is PositioningResult.Success -> {
-                            Log.d(
+                            if (BuildConfig.DEBUG) Log.d(
                                 TAG,
                                 "위치 수집 성공: " +
                                         "정확도=${result.accuracyMeters}m, " +
@@ -139,7 +139,7 @@ class LocationForegroundService : Service() {
                             )
                         }
                         is PositioningResult.Failure -> {
-                            Log.e(TAG, "위치 수집 실패: $result")
+                            if (BuildConfig.DEBUG) Log.e(TAG, "위치 수집 실패: $result")
                             stopSelf()  // 서비스가 자기 자신에게 종료를 요청하는 함수
                         }
                     }

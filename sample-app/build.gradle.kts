@@ -23,7 +23,8 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -35,12 +36,26 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
     buildFeatures {
+        buildConfig = true
         compose = true
     }
 }
 
+val useLocalAar = providers.gradleProperty("useLocalAar").orElse("false").get().toBooleanStrict()
+
 dependencies {
-    implementation(project(":sdk"))
+    if (useLocalAar) {
+        // A local AAR has no Maven metadata to supply its transitive dependencies.
+        val aar = files(rootProject.file("sdk/build/outputs/aar/sdk-release.aar"))
+            .builtBy(":sdk:assembleRelease")
+        implementation(aar)
+        implementation(libs.play.services.location)
+        implementation(libs.kotlinx.coroutines.play.services)
+        implementation(libs.androidx.appcompat)
+        implementation(libs.material)
+    } else {
+        implementation(project(":sdk"))
+    }
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)
