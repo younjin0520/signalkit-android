@@ -27,6 +27,9 @@ jobs:
           java-version: '17'
           cache: gradle
 
+      - name: Set up Android command-line tools
+        uses: android-actions/setup-android@v3
+
       - name: Install Android SDK packages
         run: sdkmanager "platforms;android-37.1" "build-tools;36.0.0"
 
