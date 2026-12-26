@@ -15,9 +15,16 @@ class GpsPositioningClient(
     private val executor: Executor
 ) : PositioningClient {
 
-    @SuppressLint("MissingPermission")
-    override suspend fun getCurrentLocation(): PositioningResult {
+    private val requestExecutor = PositioningRequestExecutor()
 
+    override suspend fun getCurrentLocation(): PositioningResult {
+        return requestExecutor.execute {
+            requestGpsLocation()
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private suspend fun requestGpsLocation(): PositioningResult {
         val requestStartNanos = SystemClock.elapsedRealtimeNanos()
 
         // 위치 권한이 있는지 확인

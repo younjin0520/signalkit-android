@@ -299,7 +299,14 @@ fun SignalKitScreen(
                     }
 
                     is PositioningResult.Failure -> {
-                        "$providerName 실패 : ${result.error}"
+                        val duration = result.requestDurationMillis
+                            ?.let { "$it ms"} ?: "측정 불가"
+
+                        """
+                            측위 방식 : $providerName
+                            실패 원인 : ${result.error}
+                            응답 시간 : $duration
+                        """.trimIndent()
                     }
                 }
             } finally {

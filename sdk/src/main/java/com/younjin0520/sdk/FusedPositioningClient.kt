@@ -19,8 +19,16 @@ class FusedPositioningClient(
         context.applicationContext
     )
 
-    @SuppressLint("MissingPermission")
+    private val requestExecutor = PositioningRequestExecutor()
+
     override suspend fun getCurrentLocation(): PositioningResult {
+        return requestExecutor.execute {
+            requestFusedLocation()
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private suspend fun requestFusedLocation(): PositioningResult {
         val requestStartNanos = SystemClock.elapsedRealtimeNanos()
 
         if (!hasFineLocationPermission()) {

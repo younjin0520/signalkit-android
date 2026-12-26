@@ -11,14 +11,17 @@ sealed interface PositioningResult {
     ) : PositioningResult
 
     data class Failure(
-        val error: PositioningError
+        val error: PositioningError,
+        val requestDurationMillis: Long? = null
     ) : PositioningResult
 }
 
 enum class PositioningError {
-    PERMISSION_DENIED,  // 권한 부족
-    PROVIDER_DISABLED,  // 위치 제공자 비활성화
-    TIMEOUT,            // 제한 시간 초과
-    UNSUPPORTED,        // 기능 미지원
-    UNKNOWN             // 기타 오류
+    PERMISSION_DENIED,      // 권한 부족
+    PROVIDER_DISABLED,      // 위치 제공자 비활성화
+    TIMEOUT,                // 제한 시간 초과
+    UNSUPPORTED,            // 기능 미지원
+    ALREADY_IN_PROGRESS,    // 이미 위치 요청 진행중
+    LOCATION_UNAVAILABLE,   // 위치 획득 불가
+    UNKNOWN                 // 기타 오류
 }

@@ -24,7 +24,7 @@ internal fun Location?.toPositioningResult(
         )
     } else {
         PositioningResult.Failure(
-            PositioningError.UNKNOWN
+            PositioningError.LOCATION_UNAVAILABLE
         )
     }
 }
